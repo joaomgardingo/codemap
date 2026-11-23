@@ -299,7 +299,7 @@ a { color: #2b3a8c; }
 .chip[data-case-open='true'] { background: var(--card); color: var(--ink); box-shadow: inset 0 -3px 0 var(--ember); }
 
 /* View controls */
-.scene { cursor: grab; touch-action: none; }
+.scene { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .scene.dragging, .scene.dragging * { cursor: grabbing !important; }
 .node, .node *, .pill { cursor: pointer; }
 .node .hit { fill: transparent; }
