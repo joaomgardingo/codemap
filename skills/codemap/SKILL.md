@@ -1,11 +1,11 @@
 ---
 name: codemap
-description: Build an animated code map of a codebase or a merge request, every claim anchored to a line of code. Use when asked to map, visualize or explain how a system or feature works end to end, to show what an MR or PR changes (for its description or a review), or to make a visual for a presentation about code.
+description: Build an animated code map of a codebase or a pull request, every claim anchored to a line of code. Use when asked to map, visualize or explain how a system or feature works end to end, to show what a PR or merge request changes (for its description or a review), or to make a visual for a presentation about code.
 ---
 
 # codemap
 
-A code map is an isometric canvas of blocks (services, tables, queues, people) with **journeys** that play step by step: packets travel between blocks, a story card says what happens, and example data flows in and out. **Cases** show what can go wrong and how the code handles it. In MR mode, blocks and links carry new/changed/removed marks and each journey has a Before and an After version.
+A code map is an isometric canvas of blocks (services, tables, queues, people) with **journeys** that play step by step: packets travel between blocks, a story card says what happens, and example data flows in and out. **Cases** show what can go wrong and how the code handles it. In PR mode, blocks and links carry new/changed/removed marks and each journey has a Before and an After version.
 
 The map is only worth anything if it is true. Every block, step and sample points at a line of code through an **anchor** (`{ file, find }`, an exact substring found once). The build fails when an anchor stops matching, so a map cannot silently drift from the code.
 
@@ -13,12 +13,12 @@ The map is only worth anything if it is true. Every block, step and sample point
 
 - **Engine**: the repository two folders above this skill (`<skill dir>/../..`). Call it `$CODEMAP`. Run `npm install` there once.
 - **Your maps**: `$CODEMAP/maps/<name>/map.ts`. `maps/` is gitignored, so private code knowledge never reaches the engine repo. Put large maps in several files next to `map.ts` and import them.
-- **Reference map**: `$CODEMAP/examples/bookshop/map.ts`. Read it before writing your first map: it uses every feature, MR mode included.
+- **Reference map**: `$CODEMAP/examples/bookshop/map.ts`. Read it before writing your first map: it uses every feature, PR mode included.
 - **Types**: `$CODEMAP/src/types.ts` is the model's single source of truth (`MapConfig`, `Area`, `Journey`, `JourneyStep`, `DataSample`, `Frame`).
 
 ## Steps
 
-1. **Pick the branch.** A whole codebase or a feature → *repo map*. A merge request, PR or diff → *MR map*: read [`references/mr-mode.md`](references/mr-mode.md) now, it changes steps 2 to 4.
+1. **Pick the branch.** A whole codebase or a feature → *repo map*. A pull request, GitLab merge request or diff → *PR map*: read [`references/pr-mode.md`](references/pr-mode.md) now, it changes steps 2 to 4.
 2. **Read the code before drawing anything.** Trace each journey end to end through the real files: entry point, every hop, every store it touches, every error branch. Done when you can name the file and line for every hop you will draw.
 3. **Write the map** in `maps/<name>/map.ts` following [`references/authoring.md`](references/authoring.md). Sources point at the checkouts (`path`, and `ref: 'origin/main'` to read the main branch instead of whatever is checked out). Done when the map has: the blocks the journeys need, 1 to 6 path journeys, 2 to 4 cases per path where the code has real failure handling or real gaps, and a sample on every step where data changes shape.
 4. **Check.** `npm run check -- maps/<name>` from `$CODEMAP`. Fix every problem it lists; a problem means a claim no longer matches the code. Done when it exits 0. Then `npm run typecheck`.

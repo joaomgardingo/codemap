@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "node --test scripts/*.test.ts src/*.test.ts"
   },
-  "engines": { "node": ">=23.6" },
+  "engines": {
+    "node": ">=23.6"
+  },
   "dependencies": {
     "react": "18.3.1",
     "react-dom": "18.3.1"
@@ -21,5 +23,8 @@
     "@vitejs/plugin-react": "4.3.3",
     "typescript": "5.6.3",
     "vite": "5.4.10"
-  }
+  },
+  "license": "MIT",
+  "description": "Animated, code-anchored maps of how a codebase works, with failure cases and a PR before/after mode.",
+  "repository": "github:joaomgardingo/codemap"
 }

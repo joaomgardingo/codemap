@@ -18,7 +18,7 @@ export default {
 
 - `sources` names each repository or folder. `path` is relative to the map folder. `ref` reads that git ref through `git archive`, never the checkout, so a stale branch cannot leak in. Leave `ref` out to read files as they are on disk (`--working-tree` does that for every source).
 - An anchor's `file` starts with the source name: `api/src/orders.ts`. `find` is an exact substring that appears **once** in that file; check with `grep -cF '<find>' <file>`. Pick a line that states the fact: the constant, the `throw`, the SQL, the registration, the schema line.
-- `at: 'base'` reads the anchor from the source's `base` (MR mode).
+- `at: 'base'` reads the anchor from the source's `base` (PR mode).
 
 ## Floors and areas
 

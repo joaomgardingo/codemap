@@ -64,12 +64,12 @@ export type DataSample<A = Anchor> = {
 /**
  * A line of code, found by an exact substring that appears once in the file.
  * `file` starts with a source name from the map config (`shop/src/cart.ts`).
- * `at: 'base'` reads the code before the change (MR mode); the default is the head.
+ * `at: 'base'` reads the code before the change (PR mode); the default is the head.
  */
 export type Anchor = { file: string; find: string; at?: 'base' };
 export type ResolvedAnchor = { file: string; line: number; at?: 'base' };
 
-/** MR mode: what a change does to a block or a link. */
+/** PR mode: what a change does to a block or a link. */
 export type Change = 'added' | 'changed' | 'removed';
 
 export type ModelNode = {
@@ -159,9 +159,9 @@ export type Journey<A = Anchor> = {
   on?: string[];
   /** Set by the build from the area. */
   area?: string;
-  /** MR mode: this journey shows the behaviour before or after the change. */
+  /** PR mode: this journey shows the behaviour before or after the change. */
   version?: 'before' | 'after';
-  /** MR mode: the id of the same journey in the other version. The stepper then offers a Before/After switch. */
+  /** PR mode: the id of the same journey in the other version. The stepper then offers a Before/After switch. */
   pair?: string;
   steps: JourneyStep<A>[];
 };
@@ -195,13 +195,13 @@ export type Source = {
   path: string;
   /** Git ref to read (`origin/main`). Leave out to read the files as they are on disk. */
   ref?: string;
-  /** MR mode: the code before the change, for anchors with `at: 'base'`. */
+  /** PR mode: the code before the change, for anchors with `at: 'base'`. */
   base?: { path?: string; ref?: string };
   /** Web URL of the repository, when git cannot tell (no `origin` remote). */
   url?: string;
 };
 
-/** MR mode: the change this map explains. */
+/** PR mode: the change this map explains. */
 export type ChangeInfo = { title: string; url?: string; summary?: string };
 
 /** What a map file exports as default. */
