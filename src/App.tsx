@@ -391,6 +391,7 @@ export function App({ graph }: { graph: Graph }) {
   if (isCase && parentPath && scene.id === system.id) crumbs.push({ label: parentPath.title, onClick: () => go({ scene: scene.id, journey: parentPath.id }, false) });
   if (journey && scene.id === system.id) crumbs.push({ label: journey.title });
 
+  const hasWorkflows = graph.scenes.some((sc) => sc.level === 'workflow');
   const areaRows = graph.areas.map((a) => {
     const js = system.journeys.filter((j) => j.area === a.id);
     // A before/after pair is one entry: the stepper switches between the two.
@@ -605,7 +606,7 @@ export function App({ graph }: { graph: Graph }) {
                       </div>
                     )}
                     <div className="tabs" role="tablist">
-                      {(['journeys', 'cases', 'workflows'] as RailTab[]).map((t) => (
+                      {(hasWorkflows ? (['journeys', 'cases', 'workflows'] as RailTab[]) : (['journeys', 'cases'] as RailTab[])).map((t) => (
                         <button key={t} role="tab" aria-selected={railTab === t} onClick={() => setRailTab(t)}>
                           {t === 'journeys' ? 'Journeys' : t === 'cases' ? 'Cases' : 'Workflows'}
                           <span>{t === 'journeys' ? paths.length : t === 'cases' ? cases.length : wfs.length}</span>
@@ -755,18 +756,6 @@ export function App({ graph }: { graph: Graph }) {
               <summary>See every column of this example</summary>
               <SampleView sample={sample} links={sample.code && sourceLinks(graph, sample.code)} />
             </details>
-          )}
-          {node.touches && node.touches.length > 0 && (
-            <div className="touches">
-              <span className="cases-title">This step talks to</span>
-              {node.touches.map((t) => (
-                <button key={t.id} className="touch-b" onClick={() => select(t.id)} data-tip={`${t.anchor.file}:${t.anchor.line}`}>
-                  <span className={`touch-dir ${t.dir}`}>{t.dir === 'write' ? 'writes' : 'reads'}</span>
-                  <span>{t.title}</span>
-                  {lens === 'engineer' && <code>{t.anchor.file.split('/').slice(-1)[0]}:{t.anchor.line}</code>}
-                </button>
-              ))}
-            </div>
           )}
 
           {isCase && atEnd && (

@@ -186,6 +186,11 @@ export async function buildGraph(mapDir: string, opts: BuildOptions = {}): Promi
     }
   }
 
+  // Links land in shared pages, so only web addresses are allowed.
+  const web = (url: string | undefined, who: string) => url && !/^https?:\/\//i.test(url) && errors.push(`${who}: ${url} must start with http:// or https://`);
+  web(map.change?.url, 'change.url');
+  for (const [name, s] of Object.entries(map.sources)) web(s.url, `sources.${name}.url`);
+
   const graph: Graph = {
     title: map.title,
     generatedAt: new Date().toISOString(),

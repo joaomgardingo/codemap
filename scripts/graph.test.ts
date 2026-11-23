@@ -20,7 +20,7 @@ test('a stale anchor, a broken pair and a missing block are all reported', async
     join(dir, 'map.ts'),
     `export default {
       title: 'T',
-      sources: { app: { path: '.' } },
+      sources: { app: { path: '.', url: 'javascript:alert(1)' } },
       system: {
         id: 'system', title: 'T', subtitle: '',
         nodes: [{ id: 'x', kind: 'server', at: [0, 0], short: 'x', title: 'x', plain: 'x', anchor: { file: 'app/a.ts', find: 'export const one' } }],
@@ -35,4 +35,5 @@ test('a stale anchor, a broken pair and a missing block are all reported', async
   assert.ok(errors.some((e) => e.includes('found 2 times')), errors.join('\n'));
   assert.ok(errors.some((e) => e.includes('pair nope')), errors.join('\n'));
   assert.ok(errors.some((e) => e.includes('missing block ghost')), errors.join('\n'));
+  assert.ok(errors.some((e) => e.includes('must start with http')), errors.join('\n'));
 });

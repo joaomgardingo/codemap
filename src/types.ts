@@ -182,8 +182,6 @@ export type Level = 'system' | 'pipeline' | 'workflow';
 export type GraphNode = Omit<ModelNode, 'anchor' | 'sample'> & {
   anchor?: ResolvedAnchor;
   sample?: DataSample<ResolvedAnchor>;
-  /** Systems a workflow step talks to, found in its code. */
-  touches?: { id: string; title: string; dir: 'read' | 'write'; anchor: ResolvedAnchor }[];
 };
 export type GraphEdge = Omit<ModelEdge, 'anchor'> & { anchor?: ResolvedAnchor };
 export type GraphJourney = Journey<ResolvedAnchor>;
