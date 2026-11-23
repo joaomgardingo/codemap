@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+.cache/
+public/graph.json
+# Your own maps stay on your machine. Only examples/ is published.
+maps/

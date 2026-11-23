@@ -1,0 +1,25 @@
+{
+  "name": "codemap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/codemap.ts dev",
+    "check": "node scripts/codemap.ts check",
+    "share": "node scripts/codemap.ts share",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test scripts/*.test.ts src/*.test.ts"
+  },
+  "engines": { "node": ">=23.6" },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.9.0",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.3",
+    "typescript": "5.6.3",
+    "vite": "5.4.10"
+  }
+}
