@@ -133,11 +133,36 @@ Then add `change: 'added' | 'changed' | 'removed'` to blocks and edges, and writ
 
 ## Use it with an AI agent
 
-`skills/codemap/` is an agent skill. It teaches an agent to read a codebase or a pull request, write the map with anchors, run the checks, and hand you a link. Link it into your agent's skills folder, then ask "map this repo" or "map PR #42":
+codemap is built to be driven by a coding agent (Claude Code, Codex, Cursor, or any agent that can run commands). Paste one of these prompts.
+
+**Map a repository**
+
+```text
+Map how this repository works with codemap (https://github.com/joaomgardingo/codemap).
+If ~/.codemap does not exist, clone it there and run npm install. Then read
+~/.codemap/skills/codemap/SKILL.md and follow it step by step.
+Focus on: <the feature or flow, for example "checkout, from cart to receipt">.
+When `npm run check` passes, give me the local URL and what you left out.
+```
+
+**Explain a pull request**
+
+```text
+Use codemap (https://github.com/joaomgardingo/codemap) to show what <PR link> changes.
+If ~/.codemap does not exist, clone it there and run npm install. Then read
+~/.codemap/skills/codemap/SKILL.md and references/pr-mode.md, and follow them.
+Give me the link and one line I can paste into the PR description.
+```
+
+**Install it as a skill** so "map this repo" or "map PR #42" is enough:
 
 ```sh
+npx skills add joaomgardingo/codemap          # the skill clones the engine on first use
+# or, from a clone of this repo:
 ln -s "$PWD/skills/codemap" ~/.claude/skills/codemap
 ```
+
+The skill makes the agent read the code before drawing, anchor every claim, run `npm run check` until it passes, look at the result in a browser, and report what it could not verify. Working on codemap itself? Agents start from [`AGENTS.md`](AGENTS.md).
 
 ## How it works
 
