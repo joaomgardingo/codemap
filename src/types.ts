@@ -159,9 +159,9 @@ export type Journey<A = Anchor> = {
   on?: string[];
   /** Set by the build from the area. */
   area?: string;
-  /** PR mode: this journey shows the behaviour before or after the change. */
+  /** PR mode: this journey shows the behaviour before or after the change. Without a pair, 'before' reads as removed by the change and 'after' as added. */
   version?: 'before' | 'after';
-  /** PR mode: the id of the same journey in the other version. The stepper then offers a Before/After switch. */
+  /** PR mode: the id of the same journey in the other version; the Before/After switch flips between them. A problem whose `fix` is a fix case pairs with it implicitly. */
   pair?: string;
   steps: JourneyStep<A>[];
 };

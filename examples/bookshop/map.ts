@@ -168,6 +168,7 @@ const checkout: Area = {
       title: 'The email service is down for an hour',
       trigger: 'Mail provider outage',
       kind: 'problem',
+      version: 'after',
       on: ['pay-after'],
       steps: [
         { id: 'mail', say: 'Sending fails. Checkout does not care: the reader already has their confirmation page.', tone: 'good', state: { mail: 'down' }, flows: [{ from: 'checkout.worker', to: 'mail', kind: 'req', fate: 'fail' }] , code: { file: 'shop/worker/receipts.ts', find: 'await mailer.send(' } },
@@ -205,6 +206,7 @@ const checkout: Area = {
           id: 'receipt',
           title: 'A receipt goes out',
           trigger: 'An order is paid',
+          version: 'after',
           steps: [
             { id: 'row', say: 'The order is paid.' },
             { id: 'q', say: 'One message per order waits in the queue.', flows: [{ from: 'row', to: 'q', kind: 'task' }] },

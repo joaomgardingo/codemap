@@ -132,6 +132,20 @@ function CodeCard({ graph, anchor, label }: { graph: Graph; anchor: ResolvedAnch
 }
 
 const isPath = (j: GraphJourney) => !j.kind || j.kind === 'path';
+
+/** The other version of a journey: its `pair`, or in PR mode the one fix a problem points at when neither declares a pair. */
+function otherVersion(j: GraphJourney | undefined, journeys: GraphJourney[], pr: boolean): GraphJourney | undefined {
+  if (!j) return undefined;
+  if (j.pair) return journeys.find((o) => o.id === j.pair);
+  if (!pr || (j.kind !== 'problem' && j.kind !== 'fix')) return undefined;
+  const fixId = j.kind === 'problem' ? j.fix : j.id;
+  const fix = journeys.find((o) => o.id === fixId && o.kind === 'fix' && !o.pair);
+  const problems = journeys.filter((o) => o.kind === 'problem' && o.fix === fixId && !o.pair);
+  if (!fix || problems.length !== 1) return undefined;
+  return j.kind === 'problem' ? fix : problems[0];
+}
+/** An implicit pair reads as problem before, fix after. */
+const sideOf = (j: GraphJourney, paired: boolean) => j.version ?? (paired ? (j.kind === 'problem' ? 'before' : 'after') : undefined);
 const CHANGE_MARK = { added: '+', changed: '~', removed: '−' } as const;
 const CHANGE_LABEL = { added: 'New in this change', changed: 'Changed by this change', removed: 'Removed by this change' } as const;
 
@@ -205,6 +219,11 @@ export function App({ graph }: { graph: Graph }) {
 
   const scene = graph.scenes.find((s) => s.id === sceneId)!;
   const journey = scene.journeys.find((j) => j.id === journeyId);
+  const pr = !!graph.change;
+  const other = otherVersion(journey, scene.journeys, pr);
+  const side = journey && (sideOf(journey, !!other) ?? 'after');
+  // In PR mode a journey without another version still shows the toggle, its missing side disabled.
+  const missing = other ? undefined : journey?.version === 'before' ? 'Removed by this change' : journey?.version === 'after' ? 'Added by this change' : 'No before version: this behaviour is the same before and after the change';
   const node: GraphNode = scene.nodes.find((n) => n.id === sel) ?? scene.nodes[0];
   const kindsHere = useMemo(() => [...new Set(scene.nodes.filter((n) => !n.hidden).map((n) => n.kind))], [scene]);
   const area = graph.areas.find((a) => a.id === (journey?.area ?? scene.area ?? areaId));
@@ -302,7 +321,6 @@ export function App({ graph }: { graph: Graph }) {
     }, 430);
   };
   const switchVersion = () => {
-    const other = journey?.pair ? scene.journeys.find((j) => j.id === journey.pair) : undefined;
     if (!other) return;
     const k = Math.min(step, other.steps.length - 1);
     setPlaying(false);
@@ -392,10 +410,11 @@ export function App({ graph }: { graph: Graph }) {
   if (journey && scene.id === system.id) crumbs.push({ label: journey.title });
 
   const hasWorkflows = graph.scenes.some((sc) => sc.level === 'workflow');
+  // A before/after pair is one entry: the stepper switches between the two.
+  const listed = (j: GraphJourney) => !otherVersion(j, system.journeys, pr) || sideOf(j, true) !== 'before';
   const areaRows = graph.areas.map((a) => {
-    const js = system.journeys.filter((j) => j.area === a.id);
-    // A before/after pair is one entry: the stepper switches between the two.
-    return { a, paths: js.filter((j) => isPath(j) && !(j.version === 'before' && j.pair)), cases: js.filter((j) => !isPath(j)), wfs: graph.scenes.filter((s) => s.level === 'workflow' && s.area === a.id) };
+    const js = system.journeys.filter((j) => j.area === a.id && listed(j));
+    return { a, paths: js.filter(isPath), cases: js.filter((j) => !isPath(j)), wfs: graph.scenes.filter((s) => s.level === 'workflow' && s.area === a.id) };
   });
 
   return (
@@ -628,7 +647,7 @@ export function App({ graph }: { graph: Graph }) {
                             <li key={j.id}>
                               <button
                                 className={`list-b ${j.kind ?? 'path'}`}
-                                aria-current={(journeyId === j.id || journey?.pair === j.id) && scene.id === system.id ? 'true' : undefined}
+                                aria-current={(journeyId === j.id || other?.id === j.id) && scene.id === system.id ? 'true' : undefined}
                                 onClick={() => go({ scene: system.id, journey: j.id })}
                                 data-tip={j.title}
                                 data-tip-truncated
@@ -838,19 +857,16 @@ export function App({ graph }: { graph: Graph }) {
               <span className="now-title" data-tip={journey.title} data-tip-truncated>
                 {journey.title}
               </span>
-              {journey.pair && (
+              {(other || pr) && (
                 <div className="seg ver-seg" role="group" aria-label="Before or after the change">
-                  <button aria-pressed={journey.version === 'before'} onClick={() => journey.version !== 'before' && switchVersion()}>
+                  <button aria-pressed={side === 'before'} aria-disabled={side !== 'before' && !other ? 'true' : undefined} data-tip={side !== 'before' ? missing : undefined} onClick={() => side !== 'before' && switchVersion()}>
                     Before
                   </button>
-                  <button aria-pressed={journey.version === 'after'} onClick={() => journey.version !== 'after' && switchVersion()}>
+                  <button aria-pressed={side === 'after'} aria-disabled={side !== 'after' && !other ? 'true' : undefined} data-tip={side !== 'after' ? missing : undefined} onClick={() => side !== 'after' && switchVersion()}>
                     After
                   </button>
                 </div>
               )}
-              <button className="free-b" onClick={() => go({ scene: scene.id, journey: null, area: areaId }, false)} data-tip="Stop the journey and look around freely.">
-                Free view
-              </button>
             </div>
             <div className="steps">
               <div className="steps-inner" style={{ '--n': journey.steps.length } as React.CSSProperties}>
@@ -899,7 +915,7 @@ export function App({ graph }: { graph: Graph }) {
             <span>Pick a journey from the left, press</span>
             <kbd>Ctrl K</kbd>
             <span>to find anything, or start here:</span>
-            {(areaId ? system.journeys.filter((j) => j.area === areaId && isPath(j)) : system.journeys.filter(isPath)).slice(0, 3).map((j) => (
+            {system.journeys.filter((j) => (!areaId || j.area === areaId) && isPath(j) && listed(j)).slice(0, 3).map((j) => (
               <button key={j.id} className="chip path" onClick={() => go({ scene: system.id, journey: j.id })}>
                 ▶ {j.title}
               </button>
