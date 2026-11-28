@@ -2,6 +2,8 @@
 
 **An animated map of how your code actually works.** Draw the services, queues and tables. Play a journey through them step by step, with real-looking data moving in and out. See what breaks and how the code handles it. Every claim points at a line of code, so the map fails to build the day the code stops saying it.
 
+![Left: the usual picture of a system, a pile of stale diagrams, sticky notes and a long diff. Right: the same checkout in codemap, a request moving through the map with the retry log and the paid order row](docs/media/intro.jpg)
+
 **[Open the live demo →](https://joaomgardingo.github.io/codemap/)**
 
 ![A journey playing through a small bookshop: the reader pays, the API charges the card with retries, and a worker sends the receipt](docs/media/hero.gif)
