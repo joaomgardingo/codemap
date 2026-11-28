@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { KIND_IDS } from '../src/shapes.ts';
 import type { Anchor, DataSample, Graph, GraphEdge, GraphNode, GraphScene, MapConfig, ModelScene, RepoInfo, ResolvedAnchor, Source } from '../src/types.ts';
 
 const HOME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(HOME, '.cache');
+const KNOWN_KINDS = new Set<string>(KIND_IDS);
 
 export type BuildOptions = {
   /** Leave out local folders, so the graph can be shared. */
@@ -165,6 +167,7 @@ export async function buildGraph(mapDir: string, opts: BuildOptions = {}): Promi
     if (ids.size !== s.nodes.length) errors.push(`${s.id}: two blocks share an id`);
     for (const e of s.edges) if (!ids.has(e.from) || !ids.has(e.to)) errors.push(`${s.id}: edge ${e.from}->${e.to} names a missing block`);
     for (const n of s.nodes) {
+      if (!KNOWN_KINDS.has(n.kind)) errors.push(`${s.id}/${n.id}: unknown kind "${n.kind}" (kinds: ${KIND_IDS.join(', ')})`);
       if (n.dive && !sceneIds.has(n.dive)) errors.push(`${s.id}/${n.id}: dive target ${n.dive} is not a map`);
       if (n.change && n.hidden) warnings.push(`${s.id}/${n.id}: a changed block is hidden, so the change list cannot show it`);
       if (n.change && !map.change) warnings.push(`${s.id}/${n.id}: marked as ${n.change}, but the map has no change info`);

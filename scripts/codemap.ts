@@ -26,7 +26,7 @@ async function graphOrDie(share: boolean, exitOnError: boolean) {
   const { graph, errors, warnings } = await buildGraph(mapDir, { share, workingTree: flag('--working-tree') });
   for (const w of warnings) console.warn(`warning: ${w}`);
   if (errors.length) {
-    console.error(`${errors.length} problems: the map no longer matches the code:\n  ${errors.join('\n  ')}`);
+    console.error(`${errors.length} problem${errors.length === 1 ? '' : 's'}: the map no longer matches the code:\n  ${errors.join('\n  ')}`);
     if (exitOnError) process.exit(1);
   }
   const blocks = graph.scenes.reduce((n, s) => n + s.nodes.length, 0);
@@ -70,11 +70,13 @@ if (cmd === 'check') {
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   const css = [...html.matchAll(/href="\.\/(assets\/[^"]+\.css)"/g)].map((m) => m[1]);
   const js = [...html.matchAll(/src="\.\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
-  const fonts = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap';
+  const fonts = 'https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap';
   writeFileSync(
     join(out, 'share.html'),
     [
       `<title>${graph.title.replace(/[<&]/g, '')}</title>`,
+      // Set the theme before the first paint so dark readers see no light flash.
+      `<script>${html.match(/<script>([\s\S]*?)<\/script>/)?.[1].trim() ?? ''}</script>`,
       '<link rel="preconnect" href="https://fonts.googleapis.com" />',
       `<link href="${fonts}" rel="stylesheet" />`,
       ...css.map((c) => `<link rel="stylesheet" href="${c}" />`),

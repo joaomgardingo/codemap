@@ -30,7 +30,65 @@ export default {
 
 `{ id, kind, at, short, title, plain, tech?, facts?, anchor?, sample?, size?, hidden?, dive? }`. `short` is the canvas label (one or two words), `title` the panel heading, `plain` one or two sentences anyone understands, `facts` the non-obvious truths worth knowing.
 
-Kinds: person, client, app, server, worker, orchestrator, queue, workflow, activity, transform, table, keytable, docstore, sqldb, cache, bucket, cloud, auth, ai, external. Pick by what the thing is: Slack or email is `external`, S3 is `bucket`, a cron is `orchestrator`.
+Kinds, by group. Pick by what the thing is; use `external` only when nothing below fits. An unknown kind fails the check.
+
+People and apps
+- `person`: a human who starts or receives something.
+- `client`: a program that calls you, such as a partner app, an SDK or an AI agent.
+- `app`: your web app as a whole product.
+- `browser`: one web page or screen in a browser.
+- `mobile`: a phone app.
+- `terminal`: a command line tool or script someone runs.
+
+Compute
+- `server`: a long-running service or API.
+- `worker`: a background process that takes jobs from a queue.
+- `fn`: a serverless function or a single handler.
+- `gateway`: an API gateway, load balancer or reverse proxy.
+
+Flow
+- `orchestrator`: the engine that runs workflows, such as Temporal, Airflow or a cron runner.
+- `workflow`: one workflow, a chain of steps.
+- `activity`: one step inside a workflow.
+- `transform`: a step that reshapes or filters data.
+- `scheduler`: a schedule or cron trigger.
+
+Messages and notifications
+- `queue`: a message queue, such as SQS, RabbitMQ or a jobs table.
+- `stream`: an event stream or log, such as Kafka or Kinesis.
+- `email`: an email sending service, such as SendGrid or SES.
+- `sms`: a text message service, such as Twilio.
+- `push`: mobile or browser push notifications.
+
+Data
+- `sqldb`: a SQL database, such as Postgres or MySQL.
+- `table`: one table inside a database.
+- `keytable`: a key-value table, such as DynamoDB.
+- `docstore`: a document store, such as MongoDB or Firestore.
+- `cache`: a cache, such as Redis or Memcached.
+- `bucket`: file storage, such as S3.
+- `search`: a search index, such as Elasticsearch or Algolia.
+- `warehouse`: a data warehouse, such as BigQuery or Snowflake.
+- `analytics`: product analytics or reports.
+
+Money and identity
+- `payments`: a payment provider, such as Stripe.
+- `invoice`: invoices, billing or subscriptions.
+- `auth`: your own sign-in or permission check.
+- `identity`: an outside identity provider, such as Auth0, Okta or Google sign-in.
+- `vault`: a secrets store, such as Vault or a cloud secrets manager.
+
+Outside services and infra
+- `external`: any other outside service or API, such as Slack.
+- `cloud`: a cloud platform as a whole.
+- `ai`: an AI model or service, such as an LLM API.
+- `cdn`: a CDN or edge network.
+- `dns`: DNS or domain routing.
+- `monitor`: logs, metrics, alerts or error tracking.
+- `flags`: feature flags or remote config.
+- `maps`: maps, geocoding or location.
+- `parcel`: shipping or delivery tracking.
+- `calendar`: calendars and bookings.
 
 ## Journeys and cases
 

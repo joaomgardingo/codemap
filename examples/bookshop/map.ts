@@ -235,8 +235,8 @@ export default {
       { id: 'web', kind: 'app', at: at(-3, 2), short: 'shop', title: 'Shop web app', plain: 'The pages readers use.', anchor: { file: 'shop/web/CartPage.tsx', find: 'export function CartPage' } },
       { id: 'api', kind: 'server', at: at(0, 2), short: 'API', title: 'Shop API', plain: 'Takes the order and the money.', anchor: { file: checkoutFile, find: 'export async function checkout(' }, change: 'changed', changeNote: 'Retries the charge, marks failed orders, and hands the receipt to a queue.', dive: 'checkout-receipts' },
       { id: 'db', kind: 'sqldb', at: at(0, 6), short: 'orders', title: 'Orders database', plain: 'One row per order with its status.', anchor: { file: 'shop/db/schema.sql', find: 'CREATE TABLE orders' } },
-      { id: 'pay', kind: 'external', at: at(0, -2), short: 'payments', title: 'Payment provider', plain: 'Charges the card.', anchor: { file: paymentsFile, find: 'https://pay.example.com/v1/charges' } },
-      { id: 'mail', kind: 'external', at: at(6, -2), short: 'email', title: 'Email service', plain: 'Delivers receipts.' },
+      { id: 'pay', kind: 'payments', at: at(0, -2), short: 'payments', title: 'Payment provider', plain: 'Charges the card.', anchor: { file: paymentsFile, find: 'https://pay.example.com/v1/charges' } },
+      { id: 'mail', kind: 'email', at: at(6, -2), short: 'email', title: 'Email service', plain: 'Delivers receipts.' },
     ],
     edges: [
       { from: 'person', to: 'web', kind: 'request' },

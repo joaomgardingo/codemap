@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { KINDS, KindSwatch } from './Assets.tsx';
+import { Icon } from './Icon.tsx';
 import type { Graph, Kind } from './types.ts';
 
 /** `journey: null` opens the map with no journey playing. */
@@ -176,10 +177,7 @@ export function Palette({ graph, open, onClose, onGo }: { graph: Graph; open: bo
     <div className="palette-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="palette" role="dialog" aria-modal="true" aria-label="Find anything">
         <div className="palette-input">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
+          <Icon name="search" />
           <input
             ref={input}
             value={q}
@@ -209,22 +207,35 @@ export function Palette({ graph, open, onClose, onGo }: { graph: Graph; open: bo
                   onMouseMove={() => setActive(i)}
                   onClick={() => go(r)}
                 >
-                  <span className={`palette-icon${r.tone ? ` tone-${r.tone}` : ''}`}>
-                    {r.kind ? <KindSwatch kind={r.kind} /> : r.group === 'Areas' ? '◇' : r.tone === 'bad' ? '!' : r.tone === 'good' ? '✓' : '▶'}
+                  <span className={`palette-icon${r.tone ? ` tone-${r.tone}` : ''}${r.group === 'Areas' || r.group === 'Maps' || r.group === 'Workflows' ? ' area' : ''}`}>
+                    {r.kind ? (
+                      <KindSwatch kind={r.kind} />
+                    ) : (
+                      <Icon name={r.group === 'Areas' ? 'diamond' : r.group === 'Maps' ? 'layers' : r.group === 'Workflows' ? 'workflow' : r.tone === 'bad' ? 'alert' : r.tone === 'good' ? 'shieldCheck' : 'route'} size={17} />
+                    )}
                   </span>
                   <span className="palette-text">
                     <span className="palette-title">{r.title}</span>
                     <span className="palette-hint">{r.hint}</span>
                   </span>
-                  {i === active && <kbd>↵</kbd>}
+                  {i === active && (
+                    <kbd aria-label="Enter">
+                      <Icon name="enter" size={12} />
+                    </kbd>
+                  )}
                 </button>
               </div>
             );
           })}
         </div>
         <div className="palette-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-          <span><kbd>↵</kbd> open</span>
+          <span>
+            <kbd><Icon name="arrowUp" size={12} /></kbd>
+            <kbd><Icon name="arrowDown" size={12} /></kbd> move
+          </span>
+          <span>
+            <kbd><Icon name="enter" size={12} /></kbd> open
+          </span>
           <span><kbd>ctrl</kbd><kbd>k</kbd> anytime</span>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Cell, DataSample, Frame, ResolvedAnchor } from './types.ts';
+import { Icon } from './Icon.tsx';
 
 const SQL_WORDS = /\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|ON|GROUP BY|ORDER BY|AS|AND|OR|CASE|WHEN|THEN|ELSE|END|INSERT|INTO|MERGE|USING|UPDATE|SET|DELETE|CREATE|OR REPLACE|VIEW|TABLE|UNION ALL|WITH|SUM|COUNT|IF|IN|NOT|NULL|LIMIT)\b/g;
 
@@ -214,7 +215,7 @@ export function SampleView({
         <header className="sample-head">
           <span className="sample-tag">Example values</span>
           <button className="sample-replay" onClick={() => setRun((r) => r + 1)} aria-label="Replay the example" data-tip="Replay">
-            ↻
+            <Icon name="replay" size={16} />
           </button>
         </header>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AssetDefs, KINDS, KindSwatch } from './Assets.tsx';
+import { Icon, type IconName } from './Icon.tsx';
 import { Palette, type Target } from './Palette.tsx';
 import { settle } from './beats.ts';
 import { SampleView } from './Sample.tsx';
@@ -8,7 +9,7 @@ import { Tooltips } from './Tooltip.tsx';
 import type { Frame, Graph, GraphJourney, GraphNode, GraphScene, Kind, ResolvedAnchor } from './types.ts';
 
 type Lens = 'product' | 'engineer';
-type RailTab = 'journeys' | 'cases' | 'workflows';
+type Theme = 'light' | 'dark';
 /**
  * How long autoplay stays on a beat: long enough to read the sentence, watch the packets travel,
  * and let the example play row by row with a pause to look at the result.
@@ -108,27 +109,49 @@ function sourceLinks(graph: Graph, a: ResolvedAnchor) {
   };
 }
 
-function CodeCard({ graph, anchor, label }: { graph: Graph; anchor: ResolvedAnchor; label: string }) {
+function CodeRow({ graph, anchor, label }: { graph: Graph; anchor: ResolvedAnchor; label: string }) {
   const l = sourceLinks(graph, anchor);
   return (
-    <div className="src">
-      <span className="kind">
+    <div className="code">
+      <span className="code-label">
         {label}
         {anchor.at === 'base' && <span className="before-tag">before the change</span>}
       </span>
-      <code data-tip={anchor.file}>
-        {anchor.file}:{anchor.line}
-      </code>
-      <div className="src-links">
-        {l.editor && <a href={l.editor}>Open in editor</a>}
+      <div className="code-row">
+        <Icon name="code" size={15} />
+        <code data-tip={`${anchor.file}:${anchor.line}`} data-tip-truncated>
+          {anchor.file}:{anchor.line}
+        </code>
+        {l.editor && (
+          <a className="icon-b sm" href={l.editor} aria-label="Open in editor" data-tip="Open in editor">
+            <Icon name="editor" size={16} />
+          </a>
+        )}
         {l.web && (
-          <a href={l.web} target="_blank" rel="noreferrer">
-            Open on {l.host}
+          <a className="icon-b sm" href={l.web} target="_blank" rel="noreferrer" aria-label={`Open on ${l.host}`} data-tip={`Open on ${l.host}`}>
+            <Icon name="external" size={16} />
           </a>
         )}
       </div>
     </div>
   );
+}
+
+/** What kind of journey this is, in the words and icon the whole app uses. */
+const JOURNEY_KIND: Record<'path' | 'problem' | 'fix', { label: string; icon: IconName }> = {
+  path: { label: 'Journey', icon: 'route' },
+  problem: { label: 'What can go wrong', icon: 'alert' },
+  fix: { label: 'How it is handled', icon: 'shieldCheck' },
+};
+
+function readTheme(): Theme {
+  try {
+    const t = localStorage.getItem('theme');
+    if (t === 'dark' || t === 'light') return t;
+  } catch {
+    /* private window */
+  }
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 const isPath = (j: GraphJourney) => !j.kind || j.kind === 'path';
@@ -146,7 +169,8 @@ function otherVersion(j: GraphJourney | undefined, journeys: GraphJourney[], pr:
 }
 /** An implicit pair reads as problem before, fix after. */
 const sideOf = (j: GraphJourney, paired: boolean) => j.version ?? (paired ? (j.kind === 'problem' ? 'before' : 'after') : undefined);
-const CHANGE_MARK = { added: '+', changed: '~', removed: '−' } as const;
+const CHANGE_MARK = { added: 'plus', changed: 'diamond', removed: 'minus' } as const;
+const CHANGE_SIGN = { added: '+', changed: '~', removed: '−' } as const;
 const CHANGE_LABEL = { added: 'New in this change', changed: 'Changed by this change', removed: 'Removed by this change' } as const;
 
 const PHONE = '(max-width: 760px)';
@@ -172,7 +196,7 @@ export function App({ graph }: { graph: Graph }) {
   const [exiting, setExiting] = useState<string>();
   const [lastPath, setLastPath] = useState<string | undefined>(system.journeys[0]?.id);
   const [areaId, setAreaId] = useState<string | undefined>(system.journeys[0]?.area);
-  const [railTab, setRailTab] = useState<RailTab>('journeys');
+  const [theme, setTheme] = useState<Theme>(readTheme);
   const [railOpen, setRailOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1440);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const phone = usePhone();
@@ -219,6 +243,11 @@ export function App({ graph }: { graph: Graph }) {
 
   const scene = graph.scenes.find((s) => s.id === sceneId)!;
   const journey = scene.journeys.find((j) => j.id === journeyId);
+  // Keep room for the tallest story card seen on this journey, so the map does not bounce between steps.
+  const reserve = useRef({ key: '', h: 0 });
+  const reserveKey = `${sceneId}-${journey?.pair ? [journey.id, journey.pair].sort().join() : journeyId}-${storyMin}`;
+  if (reserve.current.key !== reserveKey) reserve.current = { key: reserveKey, h: 0 };
+  reserve.current.h = Math.max(reserve.current.h, storyH);
   const pr = !!graph.change;
   const other = otherVersion(journey, scene.journeys, pr);
   const side = journey && (sideOf(journey, !!other) ?? 'after');
@@ -231,6 +260,14 @@ export function App({ graph }: { graph: Graph }) {
   useEffect(() => {
     document.title = graph.title;
   }, [graph.title]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      /* private window: the theme follows the system next time */
+    }
+  }, [theme]);
   useEffect(() => {
     try {
       localStorage.setItem('lens', lens);
@@ -409,13 +446,55 @@ export function App({ graph }: { graph: Graph }) {
   if (isCase && parentPath && scene.id === system.id) crumbs.push({ label: parentPath.title, onClick: () => go({ scene: scene.id, journey: parentPath.id }, false) });
   if (journey && scene.id === system.id) crumbs.push({ label: journey.title });
 
-  const hasWorkflows = graph.scenes.some((sc) => sc.level === 'workflow');
-  // A before/after pair is one entry: the stepper switches between the two.
+  // A before/after pair is one entry: the version switch flips between the two.
   const listed = (j: GraphJourney) => !otherVersion(j, system.journeys, pr) || sideOf(j, true) !== 'before';
   const areaRows = graph.areas.map((a) => {
     const js = system.journeys.filter((j) => j.area === a.id && listed(j));
-    return { a, paths: js.filter(isPath), cases: js.filter((j) => !isPath(j)), wfs: graph.scenes.filter((s) => s.level === 'workflow' && s.area === a.id) };
+    return {
+      a,
+      paths: js.filter(isPath),
+      cases: js.filter((j) => !isPath(j)),
+      maps: graph.scenes.filter((s) => s.level === 'pipeline' && s.area === a.id),
+      wfs: graph.scenes.filter((s) => s.level === 'workflow' && s.area === a.id),
+    };
   });
+  const regions = scene.id === system.id
+    ? graph.areas.map((a, i) => ({ id: a.id, title: a.title, color: AREA_COLORS[i % AREA_COLORS.length], nodes: scene.nodes.filter((n) => n.id.startsWith(`${a.id}.`)).map((n) => n.id) })).filter((r) => r.nodes.length > 0)
+    : [];
+  const jKind = journey ? JOURNEY_KIND[journey.kind ?? 'path'] : undefined;
+  const stepOfNode = journey && beat?.id === node.id ? step : -1;
+  const counts = { added: changed.filter((c) => c.n.change === 'added').length, changed: changed.filter((c) => c.n.change === 'changed').length, removed: changed.filter((c) => c.n.change === 'removed').length };
+  const versionSwitch = journey && (other || pr) && (
+    <div className="seg ver-seg" role="group" aria-label="Before or after the change">
+      <button aria-pressed={side === 'before'} aria-disabled={side !== 'before' && !other ? 'true' : undefined} data-tip={side !== 'before' ? missing : undefined} onClick={() => side !== 'before' && switchVersion()}>
+        Before
+      </button>
+      <button aria-pressed={side === 'after'} aria-disabled={side !== 'after' && !other ? 'true' : undefined} data-tip={side !== 'after' ? missing : undefined} onClick={() => side !== 'after' && switchVersion()}>
+        After
+      </button>
+    </div>
+  );
+  const lensSwitch = (cls = '') => (
+    <div className={`seg${cls}`} role="group" aria-label="Who is reading">
+      <button aria-pressed={lens === 'product'} onClick={() => setLens('product')}>Product</button>
+      <button aria-pressed={lens === 'engineer'} onClick={() => setLens('engineer')}>Engineer</button>
+    </div>
+  );
+  const journeyRow = (j: GraphJourney) => {
+    const k = JOURNEY_KIND[j.kind ?? 'path'];
+    return (
+      <li key={j.id}>
+        <button
+          className={`row ${j.kind ?? 'path'}`}
+          aria-current={(journeyId === j.id || other?.id === j.id) && scene.id === system.id ? 'true' : undefined}
+          onClick={() => go({ scene: system.id, journey: j.id })}
+        >
+          <Icon name={k.icon} size={16} />
+          <span className="row-text">{j.title}</span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div
@@ -495,24 +574,22 @@ export function App({ graph }: { graph: Graph }) {
       <Palette graph={graph} open={paletteOpen} onClose={() => setPaletteOpen(false)} onGo={(t) => go(t)} />
 
       <header className="top">
-        <div className="top-left">
-        <button className="rail-toggle" onClick={() => { setSheetOpen(false); setRailOpen((o) => !o); }} aria-label={railOpen ? 'Hide navigation' : 'Show navigation'} aria-expanded={railOpen}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
+        <button className="icon-b rail-toggle" onClick={() => { setSheetOpen(false); setRailOpen((o) => !o); }} aria-label={railOpen ? 'Hide navigation' : 'Show navigation'} aria-expanded={railOpen} data-tip={railOpen ? 'Hide navigation' : 'Show navigation'}>
+          <Icon name={phone ? 'menu' : 'panelLeft'} />
         </button>
         <div className="brand">
-          <svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true">
-            <path d="M24 6 L42 15 L24 24 L6 15 Z" fill="#C6ECF4" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-            <path d="M6 15 L24 24 L24 42 L6 33 Z" fill="#8ED3E2" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-            <path d="M24 24 L42 15 L42 33 L24 42 Z" fill="#F5C35C" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+          <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 6 L42 15 L24 24 L6 15 Z" fill="#C6ECF4" stroke="var(--shape-ink)" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M6 15 L24 24 L24 42 L6 33 Z" fill="#8ED3E2" stroke="var(--shape-ink)" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M24 24 L42 15 L42 33 L24 42 Z" fill="#F5C35C" stroke="var(--shape-ink)" strokeWidth="2.5" strokeLinejoin="round" />
           </svg>
-          {graph.title}
+          <span className="brand-name">{graph.title}</span>
         </div>
+        <span className="top-sep" aria-hidden="true" />
         <nav aria-label="Location" className="crumbs">
           {crumbs.map((c, i) => (
-            <span key={`${c.label}-${i}`} className="crumb-wrap">
-              {i > 0 && <span aria-hidden="true">›</span>}
+            <span key={`${c.label}-${i}`} className={`crumb-wrap${i === crumbs.length - 1 ? ' last' : ''}`}>
+              {i > 0 && <Icon name="chevRight" size={14} className="crumb-sep" />}
               {c.onClick && i < crumbs.length - 1 ? (
                 <button className="crumb" onClick={c.onClick}>
                   {c.label}
@@ -525,44 +602,44 @@ export function App({ graph }: { graph: Graph }) {
             </span>
           ))}
         </nav>
-        </div>
-        <button className="search-b top-search" onClick={() => setPaletteOpen(true)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
-          <span className="top-search-text">Find a journey, problem, block, workflow or step</span>
+        <button className="top-search" onClick={() => setPaletteOpen(true)} aria-label="Search journeys, blocks and steps">
+          <Icon name="search" size={16} />
+          <span className="top-search-text">Search journeys, blocks and steps</span>
           <kbd>Ctrl K</kbd>
         </button>
         <div className="top-right">
-        {phone && (
-          <button className="sheet-b" onClick={() => { setRailOpen(false); setSheetOpen((o) => !o); }} aria-expanded={sheetOpen} aria-label="Details">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v6M12 7.5v.01" />
-            </svg>
+          {lensSwitch(' lens-seg')}
+          <span className="top-sep" aria-hidden="true" />
+          <button className="icon-b" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} data-tip={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
-        )}
-        <span className="info" tabIndex={0} data-tip-rich="source" aria-label="Where these facts come from">
-          i
-        </span>
-        <div className="seg" role="group" aria-label="Who is reading">
-          <button aria-pressed={lens === 'product'} onClick={() => setLens('product')}>Product</button>
-          <button aria-pressed={lens === 'engineer'} onClick={() => setLens('engineer')}>Engineer</button>
-        </div>
+          <button className="icon-b info" data-tip-rich="source" aria-label="Where these facts come from">
+            <Icon name="info" />
+          </button>
+          {phone && (
+            <button className="icon-b sheet-b" onClick={() => { setRailOpen(false); setSheetOpen((o) => !o); }} aria-expanded={sheetOpen} aria-label="Block details">
+              <Icon name="panelRight" />
+            </button>
+          )}
         </div>
       </header>
 
       <aside className="rail" aria-label="Navigate" hidden={!railOpen}>
-        {phone && (
-          <div className="seg rail-lens" role="group" aria-label="Who is reading">
-            <button aria-pressed={lens === 'product'} onClick={() => setLens('product')}>Product</button>
-            <button aria-pressed={lens === 'engineer'} onClick={() => setLens('engineer')}>Engineer</button>
-          </div>
-        )}
+        {phone && lensSwitch(' rail-lens')}
         {graph.change && (
           <section className="change-card" aria-label="This change">
-            <span className="change-eyebrow">This change</span>
+            <div className="change-eyebrow">
+              <Icon name="diff" size={14} />
+              This change
+              <span className="change-counts">
+                {(['added', 'changed', 'removed'] as const).filter((c) => counts[c] > 0).map((c) => (
+                  <span key={c} className={`chg-${c}`} data-tip={`${counts[c]} ${c}`}>
+                    {CHANGE_SIGN[c]}
+                    {counts[c]}
+                  </span>
+                ))}
+              </span>
+            </div>
             {graph.change.url ? (
               <a className="change-title" href={graph.change.url} target="_blank" rel="noreferrer">
                 {graph.change.title}
@@ -583,8 +660,10 @@ export function App({ graph }: { graph: Graph }) {
                         setSel(n.id);
                       }}
                     >
-                      <span className="chg-mark" aria-hidden="true">{CHANGE_MARK[n.change!]}</span>
-                      <span className="list-title">{n.short}</span>
+                      <span className="chg-mark" aria-label={CHANGE_LABEL[n.change!]}>
+                        <Icon name={CHANGE_MARK[n.change!]} size={12} />
+                      </span>
+                      <span className="row-text">{n.short}</span>
                     </button>
                   </li>
                 ))}
@@ -592,98 +671,106 @@ export function App({ graph }: { graph: Graph }) {
             )}
           </section>
         )}
-        <div className="rail-maps">
-          <button className="map-b" aria-current={sceneId === system.id && !areaId ? 'page' : undefined} onClick={() => go({ scene: system.id, journey: null, area: undefined }, false)}>
-            Whole platform
-          </button>
-        </div>
-        <h2>Areas</h2>
-        <ul className="areas">
-          {areaRows.map(({ a, paths, cases, wfs }) => {
-            const here = areaId === a.id;
-            const list = railTab === 'journeys' ? paths : railTab === 'cases' ? cases : wfs;
-            return (
-              <li key={a.id} className={`area${here ? ' here' : ''}`}>
-                <button className="area-b" aria-expanded={here} onClick={() => (here ? setAreaId(undefined) : go({ scene: system.id, area: a.id, journey: null }, false))} data-tip={a.title} data-tip-truncated>
-                  <span className="area-dot" style={{ background: AREA_COLORS[graph.areas.indexOf(a) % AREA_COLORS.length] }} aria-hidden="true" />
-                  <span className="area-name">{a.title}</span>
-                  <span className="area-badge" data-tip={`${paths.length} journeys\n${cases.length} problems and fixes\n${wfs.length} workflows`} data-tip-title="In this area">
-                    {paths.length + cases.length}
-                  </span>
-                </button>
-                {here && (
-                  <div className="area-body">
-                    {graph.scenes.some((sc) => sc.level === 'pipeline' && sc.area === a.id) && (
-                      <div className="area-maps">
-                        {graph.scenes
-                          .filter((sc) => sc.level === 'pipeline' && sc.area === a.id)
-                          .map((sc) => (
-                            <button key={sc.id} className="map-chip" aria-current={sc.id === sceneId ? 'page' : undefined} onClick={() => go({ scene: sc.id }, false)} data-tip={sc.title} data-tip-truncated>
-                              <span aria-hidden="true">◇</span> {sc.title}
-                            </button>
+        <button className="row map-row" aria-current={sceneId === system.id && !areaId ? 'page' : undefined} onClick={() => go({ scene: system.id, journey: null, area: undefined }, false)}>
+          <Icon name="map" size={17} />
+          <span className="row-text">Whole platform</span>
+        </button>
+        <div className="rail-group">
+          <h2 className="sec-label">Areas</h2>
+          <ul className="areas">
+            {areaRows.map(({ a, paths, cases, maps, wfs }) => {
+              const here = areaId === a.id;
+              return (
+                <li key={a.id} className={`area${here ? ' here' : ''}`}>
+                  <button className="area-b" aria-expanded={here} onClick={() => (here ? setAreaId(undefined) : go({ scene: system.id, area: a.id, journey: null }, false))}>
+                    <Icon name={here ? 'chevDown' : 'chevRight'} size={15} className="area-chev" />
+                    <span className="area-dot" style={{ background: AREA_COLORS[graph.areas.indexOf(a) % AREA_COLORS.length] }} aria-hidden="true" />
+                    <span className="area-name">{a.title}</span>
+                    <span className="count" data-tip={`${paths.length} journeys\n${cases.length} problems and fixes\n${wfs.length} workflows`} data-tip-title="In this area">
+                      {paths.length + cases.length}
+                    </span>
+                  </button>
+                  {here && (
+                    <div className="area-body">
+                      {maps.length > 0 && (
+                        <ul className="rows">
+                          {maps.map((sc) => (
+                            <li key={sc.id}>
+                              <button className="row" aria-current={sc.id === sceneId ? 'page' : undefined} onClick={() => go({ scene: sc.id }, false)}>
+                                <Icon name="layers" size={16} />
+                                <span className="row-text">{sc.title}</span>
+                              </button>
+                            </li>
                           ))}
-                      </div>
-                    )}
-                    <div className="tabs" role="tablist">
-                      {(hasWorkflows ? (['journeys', 'cases', 'workflows'] as RailTab[]) : (['journeys', 'cases'] as RailTab[])).map((t) => (
-                        <button key={t} role="tab" aria-selected={railTab === t} onClick={() => setRailTab(t)}>
-                          {t === 'journeys' ? 'Journeys' : t === 'cases' ? 'Cases' : 'Workflows'}
-                          <span>{t === 'journeys' ? paths.length : t === 'cases' ? cases.length : wfs.length}</span>
-                        </button>
-                      ))}
+                        </ul>
+                      )}
+                      {paths.length + cases.length + wfs.length === 0 && <p className="empty">Nothing mapped here yet.</p>}
+                      {paths.length > 0 && (
+                        <>
+                          <h3 className="sec-label">Journeys<span className="count">{paths.length}</span></h3>
+                          <ul className="rows">{paths.map(journeyRow)}</ul>
+                        </>
+                      )}
+                      {cases.length > 0 && (
+                        <>
+                          <h3 className="sec-label">What can go wrong<span className="count">{cases.length}</span></h3>
+                          <ul className="rows">{cases.map(journeyRow)}</ul>
+                        </>
+                      )}
+                      {wfs.length > 0 && (
+                        <>
+                          <h3 className="sec-label">Workflows<span className="count">{wfs.length}</span></h3>
+                          <ul className="rows">
+                            {wfs.map((w) => (
+                              <li key={w.id}>
+                                <button className="row" aria-current={w.id === sceneId ? 'page' : undefined} onClick={() => go({ scene: w.id }, false)}>
+                                  <Icon name="workflow" size={16} />
+                                  <span className="row-text">
+                                    {humanize(w.workflow ?? w.title)}
+                                    {lens === 'engineer' && <span className="row-sub mono">{w.workflow}</span>}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
                     </div>
-                    <ul className="area-list" role="tabpanel">
-                      {list.length === 0 && <li className="empty">Nothing mapped here yet.</li>}
-                      {railTab === 'workflows'
-                        ? wfs.map((w) => (
-                            <li key={w.id}>
-                              <button className="list-b" aria-current={w.id === sceneId ? 'page' : undefined} onClick={() => go({ scene: w.id }, false)} data-tip={humanize(w.workflow ?? w.title)} data-tip-truncated>
-                                <span className="list-title">{humanize(w.workflow ?? w.title)}</span>
-                                {lens === 'engineer' && <span className="list-sub mono">{w.workflow}</span>}
-                              </button>
-                            </li>
-                          ))
-                        : (list as GraphJourney[]).map((j) => (
-                            <li key={j.id}>
-                              <button
-                                className={`list-b ${j.kind ?? 'path'}`}
-                                aria-current={(journeyId === j.id || other?.id === j.id) && scene.id === system.id ? 'true' : undefined}
-                                onClick={() => go({ scene: system.id, journey: j.id })}
-                                data-tip={j.title}
-                                data-tip-truncated
-                              >
-                                <span className="list-icon" aria-hidden="true">
-                                  {j.kind === 'problem' ? '!' : j.kind === 'fix' ? '✓' : '▶'}
-                                </span>
-                                <span className="list-title">{j.title}</span>
-                              </button>
-                            </li>
-                          ))}
-                    </ul>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <details className="shapes">
-          <summary>What the shapes mean</summary>
-          <ul className="legend">
-            {kindsHere.map((k) => (
-              <li key={k}>
-                <KindSwatch kind={k} />
-                {kindLabel(k, scene)}
-              </li>
-            ))}
+                  )}
+                </li>
+              );
+            })}
           </ul>
-        </details>
+        </div>
       </aside>
 
       <main className="stage">
-        <div className="stage-band" key={`head-${scene.id}-${journey?.id ?? ''}`}>
-          {area && <span className="eyebrow">{area.title}</span>}
-          <h1>{heading}</h1>
-          <p>{sub}</p>
+        <div className="stage-head" key={`head-${scene.id}-${journey?.id ?? ''}`}>
+          <div className="stage-title">
+            {(jKind || area) && (
+              <div className="eyebrow">
+                {jKind && (
+                  <span className={`kind-pill ${journey!.kind ?? 'path'}`}>
+                    <Icon name={jKind.icon} size={13} />
+                    {jKind.label}
+                  </span>
+                )}
+                {area && <span>{area.title}</span>}
+              </div>
+            )}
+            <h1>{heading}</h1>
+            {sub && (
+              <p data-tip={sub} data-tip-truncated>
+                {sub}
+              </p>
+            )}
+          </div>
+          {versionSwitch && (
+            <div className="version">
+              <span>Version</span>
+              {versionSwitch}
+            </div>
+          )}
         </div>
         <Scene
           key={scene.id}
@@ -694,29 +781,41 @@ export function App({ graph }: { graph: Graph }) {
           stepIndex={step}
           exiting={exiting}
           focus={areaFocus}
-          reserveBottom={storyH}
+          reserveBottom={reserve.current.h}
           frozen={frozen}
+          kinds={kindsHere.map((k) => ({ kind: k, label: kindLabel(k, scene) }))}
+          regions={regions}
         />
         {((journey && beat) || sample) && (
           <div className={`story-card${beat?.tone ? ` tone-${beat.tone}` : ''}${sample ? ' has-sample' : ''}${storyMin ? ' min' : ''}`} key={`${journey?.id ?? 'free'}-${step}-${node.id}`} ref={storyRef} aria-live="polite">
-            <div className="caption-row">
-              <span className="caption-step">{journey ? step + 1 : '◇'}</span>
+            <div className="story-head">
+              {journey ? (
+                <span className="step-badge">
+                  {step + 1} / {journey.steps.length}
+                </span>
+              ) : (
+                <span className="step-badge free">
+                  <Icon name="layers" size={14} />
+                </span>
+              )}
               <p>{beat?.say ?? sample?.caption}</p>
               <button
-                className="story-min"
+                className="icon-b story-min"
                 onClick={() => setStoryMin((m) => !m)}
                 aria-expanded={!storyMin}
-                aria-label={storyMin ? 'Show the step and its example' : 'Minimize to one line'}
-                data-tip={storyMin ? 'Show the step and its example' : 'Minimize to one line'}
+                aria-label={storyMin ? 'Show the step and its example' : 'Collapse to one line'}
+                data-tip={storyMin ? 'Show the step and its example' : 'Collapse to one line'}
               >
-                {storyMin ? '▴' : '▾'}
+                <Icon name={storyMin ? 'chevUp' : 'chevDown'} />
               </button>
             </div>
             {sample && !storyMin && (
               <div className="story-data">
-                {beat?.say && sample.caption && <p className="story-sub">{sample.caption}</p>}
+                <div className="story-sub">
+                  {beat?.say && sample.caption ? <span>{sample.caption}</span> : <span />}
+                  <span className="story-tag">Example values</span>
+                </div>
                 <SampleView sample={sample} story />
-                <span className="story-tag">Example values</span>
               </div>
             )}
           </div>
@@ -729,57 +828,71 @@ export function App({ graph }: { graph: Graph }) {
             <span aria-hidden="true" />
           </button>
         )}
-        <div className="block-head" key={`${scene.id}-${node.id}`}>
-          <KindSwatch kind={node.kind} />
-          <div className="block-id">
-            <span className="block-title" data-tip={node.title} data-tip-truncated>
-              {scene.level === 'workflow' && lens === 'product' ? humanize(node.title) : node.title}
+        <div className="panel-head" key={`${scene.id}-${node.id}`}>
+          <div className="block-row">
+            <span className="tile">
+              <KindSwatch kind={node.kind} />
             </span>
-            <span className="block-kind">{kindLabel(node.kind, scene)}</span>
+            <div className="block-id">
+              <span className="block-title" data-tip={node.title} data-tip-truncated>
+                {scene.level === 'workflow' && lens === 'product' ? humanize(node.title) : node.title}
+              </span>
+              <span className="block-kind">
+                {kindLabel(node.kind, scene)}
+                {stepOfNode >= 0 && ` · step ${stepOfNode + 1} of ${journey!.steps.length}`}
+              </span>
+            </div>
           </div>
-        </div>
-
-        <div className="panel-in" key={`${journey?.id ?? 'free'}-${step}-${node.id}`}>
-          {isCase && (
-            <span className={`case-tag tone-${journey!.kind === 'problem' ? 'bad' : 'good'}`}>
-              {journey!.kind === 'problem' ? 'What can go wrong' : 'How it is handled'}
-            </span>
-          )}
           {node.change && (
             <div className={`change-box chg-${node.change}`}>
-              <span>{CHANGE_LABEL[node.change]}</span>
+              <span>
+                <Icon name={CHANGE_MARK[node.change]} size={13} />
+                {CHANGE_LABEL[node.change]}
+              </span>
               {node.changeNote && <p>{node.changeNote}</p>}
             </div>
           )}
+        </div>
+
+        <div className="panel-in" key={`${journey?.id ?? 'free'}-${step}-${node.id}`}>
           {!journey && <p className="plain">{node.plain}</p>}
           {hud.length > 0 && (
-            <div className="hud" aria-live="polite">
-              {hud.map((h) => (
-                <div key={h.label} className={`hud-chip tone-${h.tone ?? 'info'}`}>
-                  <span className="hud-label">{h.label}</span>
-                  <span key={h.value} className="hud-value">
-                    {h.value}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <section className="sec">
+              <h2 className="sec-label">What the code sees</h2>
+              <div className="hud" aria-live="polite">
+                {hud.map((h) => (
+                  <div key={h.label} className={`hud-chip tone-${h.tone ?? 'info'}`}>
+                    <span className="hud-label">{h.label}</span>
+                    <span key={h.value} className="hud-value">
+                      {h.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
           {beat?.why && (
-            <div className="why">
-              <span>Why</span>
-              <p>{beat.why}</p>
-            </div>
+            <section className="sec">
+              <h2 className="sec-label">Why</h2>
+              <p className="sec-text">{beat.why}</p>
+            </section>
           )}
           {sample && (
             <details className="full-sample">
-              <summary>See every column of this example</summary>
+              <summary>
+                <Icon name="chevRight" size={15} />
+                See every column of this example
+              </summary>
               <SampleView sample={sample} links={sample.code && sourceLinks(graph, sample.code)} />
             </details>
           )}
 
           {isCase && atEnd && (
             <div className={`recap tone-${journey!.kind === 'problem' ? 'bad' : 'good'}`}>
-              <span className="recap-title">{journey!.kind === 'problem' ? 'What happened' : 'How the code handled it'}</span>
+              <span className="recap-title">
+                <Icon name={journey!.kind === 'problem' ? 'alert' : 'shieldCheck'} size={15} />
+                {journey!.kind === 'problem' ? 'What happened' : 'How the code handled it'}
+              </span>
               <ol>
                 {journey!.steps.map((st, i) => (
                   <li key={i} className={st.tone ? `tone-${st.tone}` : undefined}>
@@ -788,60 +901,75 @@ export function App({ graph }: { graph: Graph }) {
                 ))}
               </ol>
               {fixJourney && (
-                <button className="btn go wide" onClick={() => go({ scene: scene.id, journey: fixJourney.id })}>
+                <button className="btn primary wide" onClick={() => go({ scene: scene.id, journey: fixJourney.id })}>
+                  <Icon name="shieldCheck" size={16} />
                   See the fix: {fixJourney.title}
                 </button>
               )}
               {parentPath && (
                 <button className="btn wide" onClick={() => go({ scene: scene.id, journey: parentPath.id })}>
+                  <Icon name="arrowLeft" size={16} />
                   Back to “{parentPath.title}”
                 </button>
               )}
             </div>
           )}
 
-          {!isCase && casesHere.length > 0 && (
-            <div className="cases">
-              <span className="cases-title">On this journey</span>
-              {casesHere.map((c) => (
-                <button key={c.id} className={`case-b ${c.kind}`} onClick={() => go({ scene: scene.id, journey: c.id })} data-tip={c.title} data-tip-truncated>
-                  <span className="list-icon" aria-hidden="true">
-                    {c.kind === 'problem' ? '!' : '✓'}
-                  </span>
-                  <span>{c.title}</span>
-                </button>
-              ))}
-            </div>
+          {journey && node.plain !== beat?.say && (
+            <section className="sec">
+              <h2 className="sec-label">About this block</h2>
+              <p className="sec-text">{node.plain}</p>
+            </section>
           )}
 
-          {journey && node.plain !== beat?.say && (
-            <div className="about">
-              <span className="about-title">About this block</span>
-              <p>{node.plain}</p>
-            </div>
+          {!isCase && casesHere.length > 0 && (
+            <section className="sec">
+              <h2 className="sec-label">On this journey</h2>
+              <div className="cases">
+                {casesHere.map((c) => {
+                  const k = JOURNEY_KIND[c.kind ?? 'problem'];
+                  return (
+                    <button key={c.id} className={`case-b ${c.kind}`} onClick={() => go({ scene: scene.id, journey: c.id })}>
+                      <span className="case-icon">
+                        <Icon name={k.icon} size={15} />
+                      </span>
+                      <span className="case-text">
+                        {c.title}
+                        <span className="case-sub">{pr && c.version ? (c.version === 'before' ? 'Before the change' : 'After the change') : k.label}</span>
+                      </span>
+                      <Icon name="chevRight" size={16} className="case-chev" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           )}
 
           {!journey && node.facts && node.facts.length > 0 && (
-            <div className="facts">
-              <span>Worth knowing</span>
-              {node.facts.map((f) => (
-                <p key={f}>{f}</p>
-              ))}
-            </div>
+            <section className="sec">
+              <h2 className="sec-label">Worth knowing</h2>
+              <ul className="facts">
+                {node.facts.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </section>
           )}
 
-          {lens === 'engineer' && (
-            <>
+          {lens === 'engineer' && (node.tech || beat?.code || node.anchor) && (
+            <section className="sec">
+              <h2 className="sec-label">In the code</h2>
               {node.tech && <p className="tech">{node.tech}</p>}
-              {beat?.code && <CodeCard graph={graph} anchor={beat.code} label="Where the code decides this" />}
+              {beat?.code && <CodeRow graph={graph} anchor={beat.code} label="Where the code decides this" />}
               {node.anchor && (!beat?.code || beat.code.file !== node.anchor.file || beat.code.line !== node.anchor.line) && (
-                <CodeCard graph={graph} anchor={node.anchor} label="Where this block lives" />
+                <CodeRow graph={graph} anchor={node.anchor} label="Where this block lives" />
               )}
-            </>
+            </section>
           )}
 
           {showDive && (
-            <button className="btn go wide" onClick={() => dive(node)}>
+            <button className="btn primary wide" onClick={() => dive(node)}>
+              <Icon name="enterInside" size={16} />
               Go inside: {diveTarget!.title}
             </button>
           )}
@@ -852,72 +980,65 @@ export function App({ graph }: { graph: Graph }) {
         {(playing || frozen) && journey && step < journey.steps.length - 1 && <div className="play-progress" key={`${journey.id}-${step}`} style={{ animationDuration: `${stepMs}ms` }} />}
         {journey ? (
           <>
-            <div className="now">
-              <span className={`now-kind ${journey.kind ?? 'path'}`}>{journey.kind === 'problem' ? 'Problem' : journey.kind === 'fix' ? 'Handled' : 'Journey'}</span>
-              <span className="now-title" data-tip={journey.title} data-tip-truncated>
-                {journey.title}
-              </span>
-              {(other || pr) && (
-                <div className="seg ver-seg" role="group" aria-label="Before or after the change">
-                  <button aria-pressed={side === 'before'} aria-disabled={side !== 'before' && !other ? 'true' : undefined} data-tip={side !== 'before' ? missing : undefined} onClick={() => side !== 'before' && switchVersion()}>
-                    Before
-                  </button>
-                  <button aria-pressed={side === 'after'} aria-disabled={side !== 'after' && !other ? 'true' : undefined} data-tip={side !== 'after' ? missing : undefined} onClick={() => side !== 'after' && switchVersion()}>
-                    After
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="steps">
-              <div className="steps-inner" style={{ '--n': journey.steps.length } as React.CSSProperties}>
-              <div className="rail-line" style={{ left: `calc(100% / ${journey.steps.length * 2})`, width: `calc(100% - 100% / ${journey.steps.length})` }}>
-                <span style={{ width: `${(step / Math.max(1, journey.steps.length - 1)) * 100}%` }} />
+            {phone && (
+              <div className="bar-now">
+                <span className="now-title">{node.short}</span>
+                {versionSwitch}
               </div>
+            )}
+            <div className="transport">
+              <button className="btn icon" onClick={() => { setPlaying(false); goStep(step - 1); }} disabled={step === 0} aria-label="Previous step" data-tip="Previous step" data-tip-keys="←">
+                <Icon name="prev" size={16} />
+              </button>
+              <button className="btn primary play" onClick={togglePlay}>
+                <Icon name={playing ? 'pause' : atEnd ? 'replay' : 'play'} size={16} />
+                {playing ? 'Pause' : atEnd ? 'Replay' : frozen ? 'Resume' : 'Play'}
+              </button>
+              <button className="btn icon" onClick={() => { setPlaying(false); goStep(step + 1); }} disabled={atEnd} aria-label="Next step" data-tip="Next step" data-tip-keys="→">
+                <Icon name="next" size={16} />
+              </button>
+            </div>
+            <ol className={`steps${journey.steps.length > 4 ? ' many' : ''}`} style={{ '--n': journey.steps.length } as React.CSSProperties}>
               {journey.steps.map((s, i) => {
                 const n = scene.nodes.find((x) => x.id === s.id)!;
                 const name = scene.level === 'workflow' ? humanize(n.short) : n.short;
                 return (
-                  <button
-                    key={`${s.id}-${i}`}
-                    className={`stp${i === step ? ' cur' : i < step ? ' done' : ''}${s.tone ? ` tone-${s.tone}` : ''}`}
-                    aria-current={i === step ? 'step' : undefined}
-                    onClick={() => {
-                      setPlaying(false);
-                      goStep(i);
-                    }}
-                    data-tip={s.say}
-                    data-tip-title={`Step ${i + 1}`}
-                  >
-                    <span className="dot">{i + 1}</span>
-                    <span className="nm">{name}</span>
-                  </button>
+                  <li key={`${s.id}-${i}`} className={`stp${i === step ? ' cur' : i < step ? ' done' : ''}${s.tone ? ` tone-${s.tone}` : ''}`}>
+                    <button
+                      aria-current={i === step ? 'step' : undefined}
+                      aria-label={`Step ${i + 1}: ${name}`}
+                      onClick={() => {
+                        setPlaying(false);
+                        goStep(i);
+                      }}
+                      data-tip={s.say}
+                      data-tip-title={`Step ${i + 1}: ${name}`}
+                    >
+                      <span className="dot">{i < step ? <Icon name="check" size={13} /> : i + 1}</span>
+                      <span className="nm">{name}</span>
+                    </button>
+                  </li>
                 );
               })}
-              </div>
-            </div>
-            <div className="controls">
-              <button className="btn icon" onClick={() => { setPlaying(false); goStep(step - 1); }} disabled={step === 0} aria-label="Previous step">
-                ◀
+            </ol>
+            <div className="bar-end">
+              <button className="icon-b" onClick={() => { left.current.key = ''; goStep(0); setPlaying(true); }} aria-label="Replay from the start" data-tip="Replay from the start" data-tip-keys="R">
+                <Icon name="replay" />
               </button>
-              <button className="btn go play" onClick={togglePlay}>
-                {playing ? 'Pause' : atEnd ? 'Replay' : frozen ? 'Resume' : 'Play'}
+              <button className="icon-b keys-help" data-tip-rich="keys" aria-label="Keyboard shortcuts">
+                <Icon name="keyboard" />
               </button>
-              <button className="btn icon" onClick={() => { setPlaying(false); goStep(step + 1); }} disabled={atEnd} aria-label="Next step">
-                ▶
-              </button>
-              <span className="keys-help" tabIndex={0} data-tip-rich="keys" aria-label="Keyboard shortcuts">
-                ?
-              </span>
             </div>
           </>
         ) : (
           <div className="idle">
-            <span>Pick a journey from the left, press</span>
+            <span>Pick a journey on the left or press</span>
             <kbd>Ctrl K</kbd>
-            <span>to find anything, or start here:</span>
+            <span>to find anything. Or start here:</span>
             {system.journeys.filter((j) => (!areaId || j.area === areaId) && isPath(j) && listed(j)).slice(0, 3).map((j) => (
-              <button key={j.id} className="chip path" onClick={() => go({ scene: system.id, journey: j.id })}>
-                ▶ {j.title}
+              <button key={j.id} className="chip" onClick={() => go({ scene: system.id, journey: j.id })}>
+                <Icon name="play" size={13} />
+                {j.title}
               </button>
             ))}
           </div>

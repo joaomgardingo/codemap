@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { KINDS } from './Assets.tsx';
+import { KINDS, KindSwatch } from './Assets.tsx';
+import { Icon } from './Icon.tsx';
 import { settle } from './beats.ts';
 import { approach, easeInOut, pointAt, roundCorners, toPath, track, type Pt, type Track } from './motion.ts';
-import type { EdgeKind, Fate, FlowKind, GraphJourney, GraphScene } from './types.ts';
+import type { EdgeKind, Fate, FlowKind, GraphJourney, GraphScene, Kind } from './types.ts';
 
 const SPREAD = 1.45;
 type UV = [number, number];
@@ -61,8 +62,13 @@ export function Scene(props: {
   reserveBottom?: number;
   /** Paused mid-step: packets hold their place and resume from there. */
   frozen?: boolean;
+  /** The shapes on this map and what they mean, for the legend. */
+  kinds?: { kind: Kind; label: string }[];
+  /** Product areas drawn as a floor under the blocks they own. */
+  regions?: { id: string; title: string; color: string; nodes: string[] }[];
 }) {
-  const { scene, selected, onSelect, journey, stepIndex, exiting, focus, reserveBottom = 0, frozen = false } = props;
+  const { scene, selected, onSelect, journey, stepIndex, exiting, focus, reserveBottom = 0, frozen = false, kinds = [], regions = [] } = props;
+  const [legendOpen, setLegendOpen] = useState(false);
   const frozenRef = useRef(frozen);
   frozenRef.current = frozen;
   const beat = journey?.steps[stepIndex];
@@ -524,6 +530,22 @@ export function Scene(props: {
           <g className={`world${exiting ? ' out' : ''}`}>
             <rect x={box.x0 - 3000} y={box.y0 - 3000} width={box.x1 - box.x0 + 6000} height={box.y1 - box.y0 + 6000} fill="url(#iso)" />
 
+            {regions.map((r) => {
+              const uvs = r.nodes.filter((id) => fx.visible.has(id)).map(targetUV);
+              if (!uvs.length) return null;
+              const pad = 0.8;
+              const u0 = Math.min(...uvs.map((x) => x[0])) - pad, u1 = Math.max(...uvs.map((x) => x[0])) + pad;
+              const v0 = Math.min(...uvs.map((x) => x[1])) - pad, v1 = Math.max(...uvs.map((x) => x[1])) + pad;
+              const c = [project([u0, v0]), project([u1, v0]), project([u1, v1]), project([u0, v1])];
+              const t = project([u0, v1 - 0.35]);
+              return (
+                <g key={`region-${r.id}`} className={`region${dim(r.nodes[0]) ? ' off' : ''}`} style={{ '--region': r.color } as React.CSSProperties}>
+                  <polygon points={c.map((p) => `${p.x},${p.y}`).join(' ')} />
+                  <text transform={`translate(${t.x} ${t.y}) rotate(-26.565)`} dy={-7}>{r.title}</text>
+                </g>
+              );
+            })}
+
             {nodes.map((n) => {
               const p = pos(n.id);
               const on = n.id === selected;
@@ -669,27 +691,54 @@ export function Scene(props: {
           </g>
         </g>
       </svg>
-      <div className="view-ctl" role="group" aria-label="View">
-        <button onClick={() => zoomBy(1.25)} aria-label="Zoom in" data-tip="Zoom in" data-tip-keys="+ scroll">+</button>
-        <button onClick={() => zoomBy(0.8)} aria-label="Zoom out" data-tip="Zoom out" data-tip-keys="− scroll">−</button>
-        <button onClick={resetView} aria-label="Fit to screen" data-tip="Fit everything on screen" data-tip-keys="0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      <div className="view-ctl" role="toolbar" aria-label="View">
+        <button className="icon-b" onClick={() => zoomBy(0.8)} aria-label="Zoom out" data-tip="Zoom out" data-tip-keys="− scroll">
+          <Icon name="minus" />
+        </button>
+        <span className="zoom-pct" aria-live="polite">{Math.round((zNow / fitZ) * 100)}%</span>
+        <button className="icon-b" onClick={() => zoomBy(1.25)} aria-label="Zoom in" data-tip="Zoom in" data-tip-keys="+ scroll">
+          <Icon name="plus" />
+        </button>
+        <span className="sep" aria-hidden="true" />
+        <button className="icon-b" onClick={resetView} aria-label="Fit to screen" data-tip="Fit everything on screen" data-tip-keys="0">
+          <Icon name="fit" />
+        </button>
+        <button className="icon-b" onClick={() => setLegendOpen((o) => !o)} aria-expanded={legendOpen} aria-label="What the shapes and dots mean" data-tip={legendOpen ? undefined : 'What the shapes and dots mean'}>
+          <Icon name="legend" />
         </button>
       </div>
-      <ul className="flow-legend" aria-label="What the moving dots mean">
-        {legend.has('request') && (
-          <>
-            <li><span className="dot pkt--req" />request</li>
-            <li><span className="dot pkt--res" />answer</li>
-          </>
-        )}
-        {legend.has('data') && <li><span className="dot pkt--data" />data</li>}
-        {legend.has('config') && <li><span className="dot pkt--cfg" />settings</li>}
-        {legend.has('tasks') && <li><span className="dot pkt--task" />jobs</li>}
-        {legend.has('starts') && <li><span className="dash" />starts a workflow</li>}
-        {beat?.flows?.some((f) => f.fate === 'fail' || f.fate === 'retry') && <li><span className="x">✕</span>failed</li>}
-        {beat?.flows?.some((f) => f.fate === 'held') && <li><span className="dot pkt--data held" />waiting</li>}
-      </ul>
+      {legendOpen && (
+        <div className="legend-pop" role="dialog" aria-label="What the shapes and dots mean">
+          <div className="legend-head">
+            <span>What things mean</span>
+            <button className="icon-b sm" onClick={() => setLegendOpen(false)} aria-label="Close">
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+          <ul className="legend-kinds">
+            {kinds.map(({ kind, label }) => (
+              <li key={kind}>
+                <KindSwatch kind={kind} />
+                {label}
+              </li>
+            ))}
+          </ul>
+          <ul className="flow-legend" aria-label="What the moving dots mean">
+            {legend.has('request') && (
+              <>
+                <li><span className="dot pkt--req" />request</li>
+                <li><span className="dot pkt--res" />answer</li>
+              </>
+            )}
+            {legend.has('data') && <li><span className="dot pkt--data" />data</li>}
+            {legend.has('config') && <li><span className="dot pkt--cfg" />settings</li>}
+            {legend.has('tasks') && <li><span className="dot pkt--task" />jobs</li>}
+            {legend.has('starts') && <li><span className="dash" />starts a workflow</li>}
+            {beat?.flows?.some((f) => f.fate === 'fail' || f.fate === 'retry') && <li><Icon name="close" size={13} className="x" />failed</li>}
+            {beat?.flows?.some((f) => f.fate === 'held') && <li><span className="dot pkt--data held" />waiting</li>}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

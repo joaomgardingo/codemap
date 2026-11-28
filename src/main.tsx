@@ -6,7 +6,7 @@ import type { Graph } from './types.ts';
 const root = createRoot(document.getElementById('root')!);
 fetch('graph.json')
   .then((r) => {
-    if (!r.ok) throw new Error(`graph.json returned ${r.status}. Run npm run extract.`);
+    if (!r.ok) throw new Error(`graph.json returned ${r.status}. Build it with npm run dev or npm run share.`);
     return r.json() as Promise<Graph>;
   })
   .then((g) => root.render(<App graph={g} />))
