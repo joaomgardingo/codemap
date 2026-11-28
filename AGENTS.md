@@ -9,7 +9,7 @@ codemap turns a map file (blocks, journeys, cases, samples, each anchored to a l
 - `src/`: the React app. `Scene.tsx` is the canvas, `App.tsx` the layout and navigation, `Sample.tsx` the example data, `types.ts` the model (single source of truth for map authors).
 - `examples/bookshop/`: the reference map plus made-up `source/` and `source-before/` folders. It exercises every feature, PR mode included.
 - `skills/codemap/`: the agent skill and its authoring guides.
-- `docs/media/`: README screenshots and GIFs of the bookshop example.
+- `docs/`: the tour and how-it-works pages; `docs/media/` holds their screenshots and GIFs of the bookshop example.
 
 ## Done means
 
